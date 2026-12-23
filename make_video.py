@@ -14,7 +14,14 @@ def export_video():
     fps = 30
     output_file = "bouquet.mp4"
 
-    writer = imageio.get_writer(output_file, fps=fps, codec="libx264", quality=8)
+    writer = imageio.get_writer(
+        output_file,
+        fps=fps,
+        codec="libx264",
+        pixelformat="yuv420p",
+        output_params=["-movflags", "+faststart"],
+        quality=8,
+    )
     print(f"Рендеримо {frames_count} кадрів у {output_file}...")
 
     try:
