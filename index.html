@@ -23,7 +23,7 @@
     #lock-screen {
       position: fixed;
       inset: 0;
-      z-index: 20;
+      z-index: 30;
       background: radial-gradient(circle at 50% 38%, #22101a 0%, #090609 48%, #040406 100%);
       display: flex;
       flex-direction: column;
@@ -149,10 +149,17 @@
     #error-msg { margin-top: 12px; min-height: 16px; font-size: 12px; color: #ff8fa8; }
     .hint { margin-top: 10px; font-size: 11px; color: #7c6773; }
 
-    /* Справжнє відео букета */
-    #bouquet-video {
+    /* Відео букета з паралаксом */
+    #video-wrap {
       position: fixed;
-      inset: 0;
+      inset: -16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #050505;
+      transition: transform 0.18s ease-out;
+    }
+    #bouquet-video {
       width: 100%;
       height: 100%;
       object-fit: contain;
@@ -172,11 +179,12 @@
       z-index: 4;
     }
 
+    /* Нижня ліва панель з текстом і лічильником */
     #hud {
       position: fixed;
-      left: 20px;
-      right: 90px;
-      bottom: 22px;
+      left: 18px;
+      right: 18px;
+      bottom: 66px;
       z-index: 5;
       pointer-events: none;
       opacity: 0;
@@ -184,35 +192,93 @@
       transition: opacity 1s ease 0.5s, transform 1s ease 0.5s;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
     #hud.show { opacity: 1; transform: translateY(0); }
     #hud-title { font-size: 15px; color: #ffdce8; font-weight: bold; }
-    #hud-note { font-size: 12px; color: #c99fb3; min-height: 18px; }
+    #hud-note { font-size: 12px; color: #c99fb3; min-height: 17px; }
+    #hud-uptime {
+      font-size: 11px;
+      color: #8f7282;
+      letter-spacing: 0.4px;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
 
-    #spark-btn {
+    /* Кнопки справа внизу */
+    .controls {
       position: fixed;
-      right: 20px;
-      bottom: 24px;
+      right: 18px;
+      bottom: 20px;
       z-index: 6;
-      padding: 8px 16px;
+      display: flex;
+      gap: 8px;
+      opacity: 0;
+      transition: opacity 1s ease 0.7s;
+    }
+    .controls.show { opacity: 1; }
+    .pill-btn {
+      padding: 8px 13px;
       border-radius: 999px;
       border: 1px solid rgba(250, 98, 168, 0.38);
       background: rgba(24, 12, 18, 0.65);
       color: #ffdce8;
       font-family: inherit;
-      font-size: 12px;
+      font-size: 11px;
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       cursor: pointer;
-      opacity: 0;
-      transition: opacity 1s ease 0.7s, transform 0.15s;
+      transition: transform 0.15s;
     }
-    #spark-btn.show { opacity: 1; }
-    #spark-btn:active { transform: scale(0.94); }
+    .pill-btn:active { transform: scale(0.94); }
+
+    /* Модальне вікно записки */
+    #note-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(4, 4, 6, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.35s ease, visibility 0.35s;
+    }
+    #note-modal.open { opacity: 1; visibility: visible; }
+    .note-card {
+      width: 100%;
+      max-width: 320px;
+      background: rgba(22, 12, 18, 0.9);
+      border: 1px solid rgba(250, 98, 168, 0.32);
+      border-radius: 20px;
+      padding: 28px 24px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 36px rgba(250, 98, 168, 0.14);
+      transform: translateY(14px) scale(0.97);
+      transition: transform 0.35s ease;
+    }
+    #note-modal.open .note-card { transform: translateY(0) scale(1); }
+    .note-tag { font-size: 11px; color: #fa62a8; margin-bottom: 12px; letter-spacing: 0.6px; }
+    .note-body { font-size: 13px; line-height: 1.6; color: #f2dfe8; margin-bottom: 20px; white-space: pre-line; }
+    #close-note {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(250, 98, 168, 0.32);
+      background: rgba(250, 98, 168, 0.12);
+      color: #ffdce8;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
 
+  <!-- Екран пароля -->
   <div id="lock-screen">
     <div class="lock-card">
       <div class="lock-title">access required</div>
@@ -230,17 +296,41 @@
     </div>
   </div>
 
-  <video id="bouquet-video" src="bouquet.mp4" loop muted playsinline autoplay></video>
+  <!-- Відео букета -->
+  <div id="video-wrap">
+    <video id="bouquet-video" src="bouquet.mp4" loop muted playsinline webkit-playsinline autoplay preload="auto"></video>
+  </div>
   <canvas id="fx-canvas"></canvas>
+  <audio id="bg-music" src="music.m4a" preload="auto"></audio>
 
+  <!-- Записка -->
+  <div id="note-modal">
+    <div class="note-card">
+      <div class="note-tag">// 29.11</div>
+      <div class="note-body">Нехай цей букет тут просто буде — без приводу і без строку придатності.
+
+Затисни екран на секунду, там трохи більше іскор.</div>
+      <button id="close-note">закрити</button>
+    </div>
+  </div>
+
+  <!-- HUD -->
   <div id="hud">
     <div id="hud-title">for you</div>
     <div id="hud-note"></div>
+    <div id="hud-uptime"></div>
   </div>
-  <button id="spark-btn">ще</button>
+
+  <div class="controls" id="controls">
+    <button class="pill-btn" id="sound-btn">sound: on</button>
+    <button class="pill-btn" id="note-btn">записка</button>
+    <button class="pill-btn" id="spark-btn">ще</button>
+  </div>
 
   <script>
     const PASSWORD = "2911";
+    const MUSIC_START_TIME = 75; // 1:15
+    const START_DATE = new Date("2026-11-29T00:00:00");
     const NOTES = [
       "Цей букет не зів'яне.",
       "Натискай на екран — там ще іскри.",
@@ -253,12 +343,35 @@
     const unlockBtn = document.getElementById("unlock-btn");
     const errorMsg = document.getElementById("error-msg");
     const dots = document.querySelectorAll("#dots .dot");
+    const videoWrap = document.getElementById("video-wrap");
     const video = document.getElementById("bouquet-video");
+    const music = document.getElementById("bg-music");
     const hud = document.getElementById("hud");
     const hudNote = document.getElementById("hud-note");
+    const hudUptime = document.getElementById("hud-uptime");
+    const controls = document.getElementById("controls");
+    const soundBtn = document.getElementById("sound-btn");
+    const noteBtn = document.getElementById("note-btn");
     const sparkBtn = document.getElementById("spark-btn");
+    const noteModal = document.getElementById("note-modal");
+    const closeNote = document.getElementById("close-note");
     const canvas = document.getElementById("fx-canvas");
     const ctx = canvas.getContext("2d");
+
+    // Живий лічильник: дні, години, хвилини, секунди
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+    function updateUptime() {
+      const diffSec = Math.max(0, Math.floor((Date.now() - START_DATE.getTime()) / 1000));
+      const days = Math.floor(diffSec / 86400);
+      const hours = Math.floor((diffSec % 86400) / 3600);
+      const mins = Math.floor((diffSec % 3600) / 60);
+      const secs = diffSec % 60;
+      hudUptime.textContent = `uptime: ${days}d ${pad2(hours)}h ${pad2(mins)}m ${pad2(secs)}s`;
+    }
+    updateUptime();
+    setInterval(updateUptime, 1000);
 
     let unlocked = false;
     let noteIndex = 0;
@@ -287,15 +400,36 @@
       noteIndex++;
     }
 
+    function playMusicFromStart() {
+      music.volume = 0.55;
+      if (music.readyState >= 1) {
+        music.currentTime = MUSIC_START_TIME;
+      } else {
+        music.addEventListener("loadedmetadata", () => {
+          music.currentTime = MUSIC_START_TIME;
+        }, { once: true });
+      }
+      music.play().catch(() => {
+        soundBtn.textContent = "sound: off";
+      });
+    }
+
+    // Зациклення з 1:15
+    music.addEventListener("ended", () => {
+      music.currentTime = MUSIC_START_TIME;
+      music.play().catch(() => {});
+    });
+
     function tryUnlock() {
       if (pwInput.value.trim() === PASSWORD) {
         unlocked = true;
         lockScreen.classList.add("hidden");
         video.classList.add("show");
         video.play().catch(() => {});
+        playMusicFromStart();
         hud.classList.add("show");
-        sparkBtn.classList.add("show");
-        burst(window.innerWidth / 2, window.innerHeight / 2, 55);
+        controls.classList.add("show");
+        burst(W / 2, H / 2, 55);
         setTimeout(nextNote, 450);
       } else {
         errorMsg.textContent = "не той пароль";
@@ -310,7 +444,42 @@
     unlockBtn.addEventListener("click", tryUnlock);
     pwInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
 
-    // Іскри
+    soundBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (music.paused) {
+        if (music.currentTime < MUSIC_START_TIME) {
+          music.currentTime = MUSIC_START_TIME;
+        }
+        music.play().catch(() => {});
+        soundBtn.textContent = "sound: on";
+      } else {
+        music.pause();
+        soundBtn.textContent = "sound: off";
+      }
+    });
+
+    // Модальне вікно записки
+    noteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      noteModal.classList.add("open");
+    });
+    closeNote.addEventListener("click", () => noteModal.classList.remove("open"));
+    noteModal.addEventListener("click", (e) => {
+      if (e.target === noteModal) noteModal.classList.remove("open");
+    });
+
+    // Паралакс від пальця / миші
+    function applyParallax(x, y) {
+      const dx = ((x / W) - 0.5) * 14;
+      const dy = ((y / H) - 0.5) * 14;
+      videoWrap.style.transform = `translate(${-dx}px, ${-dy}px)`;
+    }
+    document.addEventListener("pointermove", (e) => {
+      if (!unlocked) return;
+      applyParallax(e.clientX, e.clientY);
+    });
+
+    // Іскри + салют на long press
     let W = 0, H = 0, DPR = 1;
     function resize() {
       DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -322,14 +491,15 @@
     resize();
 
     const sparks = [];
-    const CHARS = ["*", "·", "✦", "o", "~"];
+    const CHARS = ["*", "·", "✦", "o", "~", "+1"];
     const COLORS = ["#ff8ac2", "#ffd6ea", "#78deff", "#ffe5b4", "#ff4d94"];
-    function burst(x, y, count = 24) {
+    function burst(x, y, count = 24, power = 1) {
       for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 4.8;
+        const a = Math.random() * Math.PI * 2;
+        const sp = (1.2 + Math.random() * 4.6) * power;
         sparks.push({
-          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2,
-          life: 1, decay: 0.014 + Math.random() * 0.02,
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2 * power,
+          life: 1, decay: 0.012 + Math.random() * 0.018,
           ch: CHARS[(Math.random() * CHARS.length) | 0],
           color: COLORS[(Math.random() * COLORS.length) | 0],
           size: 11 + Math.random() * 9
@@ -337,14 +507,22 @@
       }
     }
 
+    let holdTimer = null;
     document.addEventListener("pointerdown", (e) => {
-      if (!unlocked || e.target === sparkBtn) return;
+      if (!unlocked || noteModal.classList.contains("open")) return;
+      if (e.target === sparkBtn || e.target === noteBtn || e.target === soundBtn) return;
       burst(e.clientX, e.clientY, 20);
       nextNote();
+      holdTimer = setTimeout(() => {
+        burst(e.clientX, e.clientY, 75, 1.45);
+      }, 650);
     });
+    document.addEventListener("pointerup", () => clearTimeout(holdTimer));
+    document.addEventListener("pointercancel", () => clearTimeout(holdTimer));
+
     sparkBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      burst(W / 2, H * 0.42, 32);
+      burst(W / 2, H * 0.42, 34);
       nextNote();
     });
 
