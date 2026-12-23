@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>access required</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: #050505;
+      color: #f4eef2;
+      font-family: Consolas, "JetBrains Mono", "Courier New", monospace;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    /* Екран пароля */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: radial-gradient(circle at 50% 38%, #22101a 0%, #090609 48%, #040406 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.85s ease, transform 0.85s ease, visibility 0.85s;
+    }
+    #lock-screen.hidden {
+      opacity: 0;
+      transform: scale(1.07);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .lock-card {
+      position: relative;
+      width: 100%;
+      max-width: 310px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(250, 98, 168, 0.28);
+      border-radius: 22px;
+      padding: 36px 24px 30px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.7),
+        0 0 40px rgba(250, 98, 168, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .lock-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 48px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #fa62a8, transparent);
+      box-shadow: 0 0 12px #fa62a8;
+    }
+
+    .lock-title {
+      font-size: 19px;
+      color: #fde8f0;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+      font-weight: bold;
+    }
+    .lock-sub {
+      font-size: 12px;
+      color: #a38896;
+      margin-bottom: 24px;
+    }
+
+    .dots {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1px solid rgba(250, 98, 168, 0.45);
+      background: transparent;
+      transition: all 0.2s ease;
+    }
+    .dot.filled {
+      background: #fa62a8;
+      border-color: #fa62a8;
+      box-shadow: 0 0 10px rgba(250, 98, 168, 0.75);
+      transform: scale(1.15);
+    }
+
+    #pw-input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(250, 98, 168, 0.22);
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-family: inherit;
+      font-size: 18px;
+      text-align: center;
+      outline: none;
+      letter-spacing: 8px;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    #pw-input::placeholder { letter-spacing: 6px; color: rgba(255, 255, 255, 0.18); }
+    #pw-input:focus {
+      border-color: #fa62a8;
+      box-shadow: 0 0 0 3px rgba(250, 98, 168, 0.16);
+    }
+    .shake { animation: shake 0.35s ease; border-color: #ff4d6d !important; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      50% { transform: translateX(7px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    #unlock-btn {
+      margin-top: 16px;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ff74b5 0%, #d61c74 100%);
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(250, 98, 168, 0.28);
+      transition: transform 0.15s;
+    }
+    #unlock-btn:active { transform: scale(0.97); }
+    #error-msg { margin-top: 12px; min-height: 16px; font-size: 12px; color: #ff8fa8; }
+    .hint { margin-top: 10px; font-size: 11px; color: #7c6773; }
+
+    /* Справжнє відео букета */
+    #bouquet-video {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #050505;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+    #bouquet-video.show { opacity: 1; }
+
+    /* Іскри поверх відео */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    #hud {
+      position: fixed;
+      left: 20px;
+      right: 90px;
+      bottom: 22px;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 1s ease 0.5s, transform 1s ease 0.5s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #hud.show { opacity: 1; transform: translateY(0); }
+    #hud-title { font-size: 15px; color: #ffdce8; font-weight: bold; }
+    #hud-note { font-size: 12px; color: #c99fb3; min-height: 18px; }
+
+    #spark-btn {
+      position: fixed;
+      right: 20px;
+      bottom: 24px;
+      z-index: 6;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(250, 98, 168, 0.38);
+      background: rgba(24, 12, 18, 0.65);
+      color: #ffdce8;
+      font-family: inherit;
+      font-size: 12px;
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 1s ease 0.7s, transform 0.15s;
+    }
+    #spark-btn.show { opacity: 1; }
+    #spark-btn:active { transform: scale(0.94); }
+  </style>
+</head>
+<body>
+
+  <div id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-title">access required</div>
+      <div class="lock-sub">введи пароль</div>
+      <div class="dots" id="dots">
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+      </div>
+      <input id="pw-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
+      <button id="unlock-btn">відкрити</button>
+      <div id="error-msg"></div>
+      <div class="hint">підказка: ddmm</div>
+    </div>
+  </div>
+
+  <video id="bouquet-video" src="bouquet.mp4" loop muted playsinline autoplay></video>
+  <canvas id="fx-canvas"></canvas>
+
+  <div id="hud">
+    <div id="hud-title">for you</div>
+    <div id="hud-note"></div>
+  </div>
+  <button id="spark-btn">ще</button>
+
+  <script>
+    const PASSWORD = "2911";
+    const NOTES = [
+      "Цей букет не зів'яне.",
+      "Натискай на екран — там ще іскри.",
+      "Просто хотілось тебе порадувати.",
+      "Лілії, троянди і один метелик."
+    ];
+
+    const lockScreen = document.getElementById("lock-screen");
+    const pwInput = document.getElementById("pw-input");
+    const unlockBtn = document.getElementById("unlock-btn");
+    const errorMsg = document.getElementById("error-msg");
+    const dots = document.querySelectorAll("#dots .dot");
+    const video = document.getElementById("bouquet-video");
+    const hud = document.getElementById("hud");
+    const hudNote = document.getElementById("hud-note");
+    const sparkBtn = document.getElementById("spark-btn");
+    const canvas = document.getElementById("fx-canvas");
+    const ctx = canvas.getContext("2d");
+
+    let unlocked = false;
+    let noteIndex = 0;
+    let typeTimer = null;
+
+    function updateDots() {
+      const len = pwInput.value.length;
+      dots.forEach((d, i) => d.classList.toggle("filled", i < len));
+    }
+    pwInput.addEventListener("input", () => {
+      updateDots();
+      if (errorMsg.textContent) errorMsg.textContent = "";
+    });
+
+    function typeNote(text) {
+      if (typeTimer) clearInterval(typeTimer);
+      hudNote.textContent = "";
+      let i = 0;
+      typeTimer = setInterval(() => {
+        hudNote.textContent += text[i++] || "";
+        if (i >= text.length) clearInterval(typeTimer);
+      }, 36);
+    }
+    function nextNote() {
+      typeNote(NOTES[noteIndex % NOTES.length]);
+      noteIndex++;
+    }
+
+    function tryUnlock() {
+      if (pwInput.value.trim() === PASSWORD) {
+        unlocked = true;
+        lockScreen.classList.add("hidden");
+        video.classList.add("show");
+        video.play().catch(() => {});
+        hud.classList.add("show");
+        sparkBtn.classList.add("show");
+        burst(window.innerWidth / 2, window.innerHeight / 2, 55);
+        setTimeout(nextNote, 450);
+      } else {
+        errorMsg.textContent = "не той пароль";
+        pwInput.classList.remove("shake");
+        void pwInput.offsetWidth;
+        pwInput.classList.add("shake");
+        pwInput.value = "";
+        updateDots();
+        pwInput.focus();
+      }
+    }
+    unlockBtn.addEventListener("click", tryUnlock);
+    pwInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+
+    // Іскри
+    let W = 0, H = 0, DPR = 1;
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const sparks = [];
+    const CHARS = ["*", "·", "✦", "o", "~"];
+    const COLORS = ["#ff8ac2", "#ffd6ea", "#78deff", "#ffe5b4", "#ff4d94"];
+    function burst(x, y, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 4.8;
+        sparks.push({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.2,
+          life: 1, decay: 0.014 + Math.random() * 0.02,
+          ch: CHARS[(Math.random() * CHARS.length) | 0],
+          color: COLORS[(Math.random() * COLORS.length) | 0],
+          size: 11 + Math.random() * 9
+        });
+      }
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (!unlocked || e.target === sparkBtn) return;
+      burst(e.clientX, e.clientY, 20);
+      nextNote();
+    });
+    sparkBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      burst(W / 2, H * 0.42, 32);
+      nextNote();
+    });
+
+    function loop() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx; s.y += s.vy; s.vy += 0.05; s.life -= s.decay;
+        if (s.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.font = `bold ${s.size | 0}px Consolas, monospace`;
+        ctx.fillStyle = s.color;
+        ctx.textAlign = "center";
+        ctx.fillText(s.ch, s.x, s.y);
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
